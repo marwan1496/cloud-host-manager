@@ -2,6 +2,15 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). Each one can be downloaded under [Releases](https://github.com/marwan1496/cloud-host-manager/releases).
 
+## 3.0.0-beta.2
+
+Two fixes to the screens. Everything under 3.0.0-beta.1 still applies, including its known limits.
+
+**Fixed**
+
+- On phones, the window with a new WordPress password no longer cuts off its copy buttons
+- VS Code no longer shows "Cannot validate since a PHP installation could not be found" when you open a PHP file. This also applies to websites that already used VS Code, from the next time VS Code starts there
+
 ## 3.0.0-beta.1
 
 The first public version. It is a beta for test servers, not for paying customers.

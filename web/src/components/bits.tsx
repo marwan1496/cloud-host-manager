@@ -76,7 +76,7 @@ export function CopyButton({ text }: { text: string }) {
 }
 
 export const CopyLine = ({ label, value }: { label: string; value: string }) => (
-  <div className="flex items-center gap-2">
+  <div className="flex min-w-0 items-center gap-2">
     <span className="w-24 shrink-0 text-sm text-muted-foreground">{label}</span>
     <code className="min-w-0 flex-1 overflow-x-auto rounded-md bg-muted px-2 py-1.5 font-mono text-xs whitespace-nowrap">{value}</code>
     <CopyButton text={value} />

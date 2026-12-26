@@ -395,8 +395,12 @@ func editorStart(ctx context.Context, s spec.Site) (any, error) {
 	// The first start writes the settings file, as the customer and inside the
 	// container, so a link planted in the customer's files cannot fool root.
 	// Customers can turn the AI chat panel back on in VS Code's settings.
+	// PHP runs in the website's container and not in this one, so VS Code's own PHP
+	// check can only show a notice. It is switched off in older settings files too,
+	// unless the customer has set it.
 	const settings = "/site/.home/vscode/User"
-	exec := `-c "[ -e ` + settings + `/settings.json ] || { mkdir -p ` + settings + ` && echo '{\"chat.disableAIFeatures\": true, \"workbench.secondarySideBar.defaultVisibility\": \"hidden\"}' > ` + settings + `/settings.json; }; exec /usr/bin/code-server ` +
+	exec := `-c "[ -e ` + settings + `/settings.json ] || { mkdir -p ` + settings + ` && echo '{\"chat.disableAIFeatures\": true, \"workbench.secondarySideBar.defaultVisibility\": \"hidden\"}' > ` + settings + `/settings.json; }; ` +
+		`grep -q php.validate.enable ` + settings + `/settings.json || sed -i '0,/{/s//{\"php.validate.enable\": false, /' ` + settings + `/settings.json; exec /usr/bin/code-server ` +
 		"--bind-addr 0.0.0.0:8080 --auth none --disable-proxy --disable-telemetry --disable-update-check --disable-workspace-trust " +
 		"--idle-timeout-seconds 1800 --user-data-dir /site/.home/vscode /site\""
 	mu.Lock()
