@@ -40,7 +40,10 @@ jobs:
         run: test "$GITHUB_REF_NAME" = "v$(cat VERSION)"
       - name: Take this version's notes from the changelog
         run: awk -v v="## $(cat VERSION)" '$0==v{on=1;next} /^## /{on=0} on' CHANGELOG.md > notes.md && test -s notes.md
+      # the release may exist already, when it was published on GitHub's page
       - run: |
-          case $GITHUB_REF_NAME in *-*) PRE=--prerelease ;; *) PRE= ;; esac
-          gh release create "$GITHUB_REF_NAME" release/hosting-panel-install.sh release/SHA256SUMS --title "$GITHUB_REF_NAME" --notes-file notes.md $PRE
+          case $GITHUB_REF_NAME in *-*) PRE=true ;; *) PRE=false ;; esac
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" --notes-file notes.md --prerelease=$PRE
+          gh release edit "$GITHUB_REF_NAME" --notes-file notes.md --prerelease=$PRE
+          gh release upload "$GITHUB_REF_NAME" release/hosting-panel-install.sh release/SHA256SUMS --clobber
         env: { GH_TOKEN: "${{ github.token }}" }
