@@ -1,0 +1,16 @@
+# Copyright (C) 2026 Marwan Shokry
+# SPDX-License-Identifier: AGPL-3.0-only. Additional terms: see NOTICE
+
+[Unit]
+Description=Installs the hosting panel the first time this container starts
+After=network.target dbus.service
+ConditionPathExists=!/etc/panel/docker-ready
+
+[Service]
+Type=exec
+ExecStart=/opt/setup.sh
+StandardOutput=journal+console
+StandardError=journal+console
+
+[Install]
+WantedBy=multi-user.target

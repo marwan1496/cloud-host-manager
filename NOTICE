@@ -1,0 +1,26 @@
+CHM: Cloud Host Manager
+Copyright (C) 2026 Marwan Shokry and contributors
+Created by Marwan Shokry, https://github.com/marwan1496
+
+This program is free software: you can redistribute it and/or modify it under
+the terms of the GNU Affero General Public License, version 3, as published by
+the Free Software Foundation. It is distributed in the hope that it will be
+useful, but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. The full text is in the
+file LICENSE.
+
+ADDITIONAL TERMS, under section 7 of that license. They apply to every file of
+this program that points to this NOTICE.
+
+1. Author attribution (section 7(b)). You must keep the line "Created by
+   Marwan Shokry" and the copyright notice above in this material, and in the
+   Appropriate Legal Notices that the program shows: the About window and the
+   line on the sign-in page. You may add your own name as the author of your
+   changes.
+
+2. Origin (section 7(c)). You must not misrepresent where this program comes
+   from. A changed version must be marked, in a reasonable way, as different
+   from the original.
+
+Software by others that comes with the installer keeps its own license. See
+THIRD-PARTY.txt.

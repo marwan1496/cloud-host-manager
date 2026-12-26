@@ -1,0 +1,36 @@
+# Copyright (C) 2026 Marwan Shokry
+# SPDX-License-Identifier: AGPL-3.0-only. Additional terms: see NOTICE
+
+# The hosting panel on this laptop. Everything is inside one container.
+# Start:   docker compose up -d --build
+# Sign-in: docker compose exec panel cat /root/login.txt
+# Stop:    docker compose stop
+# Remove everything, websites and databases too:
+#          docker compose down --volumes --rmi local
+name: hosting-panel
+services:
+  panel:
+    build: .
+    image: hosting-panel:laptop
+    container_name: hosting-panel
+    hostname: panel
+    # the panel runs its own services and one container per website inside
+    tty: true # shows the installation in "docker compose logs"
+    privileged: true
+    cgroup: private
+    restart: "no"
+    stop_grace_period: 60s
+    extra_hosts: ["panel.localhost:127.0.0.1"]
+    tmpfs: [/run, /run/lock, /tmp]
+    volumes:
+      - containers:/var/lib/containers
+    # 127.0.0.1: only this laptop can open them
+    ports:
+      - "127.0.0.1:8443:8443" # panel
+      - "127.0.0.1:8444:8444" # VS Code
+      - "127.0.0.1:8445:8445" # webmail
+      - "127.0.0.1:8446:8446" # database tools
+      - "127.0.0.1:8080:80"   # websites, for example http://shop.localhost:8080
+      - "127.0.0.1:2222:2222" # SSH and SFTP per website
+volumes:
+  containers:

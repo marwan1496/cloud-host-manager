@@ -1,0 +1,55 @@
+#!/bin/bash
+# Copyright (C) 2026 Marwan Shokry
+# SPDX-License-Identifier: AGPL-3.0-only. Additional terms: see NOTICE
+#
+# The panel's own command, for the server's owner.
+set -euo pipefail
+help() { cat <<'H'
+panel status                  shows whether every part runs
+panel update FILE             installs a newer hosting-panel-install.sh and keeps all data
+panel check-updates           checks PHP, Node.js, Python and the rest for updates now
+panel reset-password NAME     sets a new password for a login
+panel terminal on|off         allows or stops the whole-server terminal in the browser
+panel backup                  saves the panel's own data to /var/backups/panel
+H
+}
+[ "$(id -u)" = 0 ] || { echo "Run this with sudo."; exit 1; }
+as_panel() { set -a; . /etc/panel/panel.env; set +a; runuser -u panel -- /usr/local/bin/paneld "$@"; }
+case ${1:-help} in
+  status)
+    [ "$(sed -n 's/^PANEL_WEBSERVER=//p' /etc/panel/agent.env)" = apache ] && W=apache2 || W=nginx
+    for s in panel panel-agent $W mariadb "postgresql@$(ls /etc/postgresql | sort -V | tail -n 1)-customers" postfix dovecot rspamd panel-webmail pdns panel-firewall fail2ban; do
+      printf '%-28s %s\n' "$s" "$(systemctl is-active "$s" || true)"
+    done ;;
+  update)
+    F=${2:-}; [ -f "$F" ] || { echo "Give the new installer file, for example: panel update /root/hosting-panel-install.sh"; exit 1; }
+    head -n 2 "$F" | grep -q 'Hosting panel for Ubuntu' || { echo "$F is not the hosting panel's installer."; exit 1; }
+    exec bash "$F" --yes ;;
+  check-updates) as_panel update-software; echo "Done. The Updates page shows the result." ;;
+  reset-password)
+    [ -n "${2:-}" ] || { echo "Give the username."; exit 1; }
+    read -r -s -p "New password, 12 characters or more: " P; echo
+    as_panel reset-password "$2" <<<"$P"; echo "Done." ;;
+  terminal)
+    K=/etc/panel/server-terminal.key
+    case ${2:-} in
+      on)
+        S=$(head -c 20 /dev/urandom | base32 | tr -d '=')
+        (umask 077; echo "$S" > $K)
+        . /etc/panel/panel.env
+        echo "Add this key to the authenticator app on your phone, as a new account:"
+        echo
+        echo "  $S"
+        echo
+        echo "  otpauth://totp/server-terminal:$PANEL_HOST?secret=$S&issuer=server-terminal"
+        echo
+        echo "The browser terminal asks for a new code from it every time. Do not share this key." ;;
+      off) rm -f $K; echo "The whole-server terminal is off." ;;
+      *) help; exit 1 ;;
+    esac ;;
+  backup)
+    install -d -m 700 /var/backups/panel
+    F=/var/backups/panel/panel-$(date +%Y%m%d-%H%M%S).sql.gz
+    runuser -u postgres -- pg_dump panel | gzip > "$F"; echo "$F" ;;
+  *) help ;;
+esac

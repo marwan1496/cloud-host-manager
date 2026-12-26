@@ -1,0 +1,46 @@
+name: Build
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with: { go-version-file: go.mod }
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm, cache-dependency-path: web/package-lock.json }
+      - run: ./build.sh
+      - run: go vet ./... && go test ./...
+      - run: npm run lint
+        working-directory: web
+      - run: bash -n deploy/install.sh && head -n 13 release/hosting-panel-install.sh | bash -n
+      - uses: actions/upload-artifact@v7
+        with: { name: hosting-panel-install, path: release/hosting-panel-install.sh }
+  # a tag such as v3.0.0-beta.1 makes a release with the installer attached
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with: { go-version-file: go.mod }
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm, cache-dependency-path: web/package-lock.json }
+      - run: ./build.sh && cd release && sha256sum hosting-panel-install.sh > SHA256SUMS
+      - name: The tag must match the VERSION file
+        run: test "$GITHUB_REF_NAME" = "v$(cat VERSION)"
+      - name: Take this version's notes from the changelog
+        run: awk -v v="## $(cat VERSION)" '$0==v{on=1;next} /^## /{on=0} on' CHANGELOG.md > notes.md && test -s notes.md
+      - run: |
+          case $GITHUB_REF_NAME in *-*) PRE=--prerelease ;; *) PRE= ;; esac
+          gh release create "$GITHUB_REF_NAME" release/hosting-panel-install.sh release/SHA256SUMS --title "$GITHUB_REF_NAME" --notes-file notes.md $PRE
+        env: { GH_TOKEN: "${{ github.token }}" }

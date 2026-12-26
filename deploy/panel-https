@@ -1,0 +1,29 @@
+#!/bin/bash
+# Copyright (C) 2026 Marwan Shokry
+# SPDX-License-Identifier: AGPL-3.0-only. Additional terms: see NOTICE
+#
+# Replaces the panel's self-signed certificate with a trusted one from
+# Let's Encrypt, once the server's name points here. A timer runs it hourly.
+# Certbot renews it later and runs "panel-https install" each time.
+set -euo pipefail
+. /etc/panel/panel.env
+[ -z "${PANEL_LAPTOP:-}" ] || exit 0
+LIVE=/etc/letsencrypt/live/panel-server
+[ "$PANEL_WEBSERVER" = apache ] && WEB=apache2 || WEB=nginx
+if [ "${1:-}" = install ]; then
+  install -m 600 $LIVE/privkey.pem /etc/panel/tls/key.pem
+  install -m 644 $LIVE/fullchain.pem /etc/panel/tls/cert.pem
+  # webmail checks the mail server's certificate against this list
+  cat /etc/panel/tls/cert.pem /etc/ssl/certs/ca-certificates.crt > /etc/panel/tls/ca.pem
+  systemctl reload $WEB postfix dovecot
+  systemctl try-restart --no-block panel-webmail
+  exit
+fi
+if [ -e $LIVE/fullchain.pem ]; then echo "The panel has a trusted certificate."; exit; fi
+if [ -z "${PANEL_FORCE_CERT:-}" ] && ! dig +short +time=3 +tries=2 A "$PANEL_HOST" @1.1.1.1 | grep -qxF "$PANEL_IPV4"; then
+  echo "$PANEL_HOST does not point to $PANEL_IPV4 yet, so browsers show a certificate warning. Add an A record; the panel then gets a trusted certificate by itself within an hour."
+  exit
+fi
+certbot certonly --non-interactive --agree-tos --email "$PANEL_EMAIL" --webroot -w /var/lib/panel-acme \
+  --cert-name panel-server --deploy-hook "/usr/local/sbin/panel-https install" -d "$PANEL_HOST" >/dev/null
+echo "The panel has a trusted certificate."

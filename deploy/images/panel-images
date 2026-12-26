@@ -1,0 +1,17 @@
+#!/bin/bash
+# Copyright (C) 2026 Marwan Shokry
+# SPDX-License-Identifier: AGPL-3.0-only. Additional terms: see NOTICE
+#
+# Downloads the software that all websites share. The panel itself fetches PHP,
+# Node.js and Python, and keeps all of it up to date.
+set -euo pipefail
+. /etc/panel/agent.env
+get() { podman image exists "$1" || podman pull -q "$1" >/dev/null; }
+try() { for _ in 1 2 3; do "$@" && return; sleep 3; done; echo "could not get: $*" >&2; return 1; }
+P=()
+[ "$PANEL_WEBSERVER" = apache ] || { try get docker.io/library/nginx:stable-alpine & P+=($!); }
+try get docker.io/codercom/code-server:latest & P+=($!)
+try get docker.io/roundcube/roundcubemail:latest-apache & P+=($!)
+R=0
+for p in "${P[@]}"; do wait "$p" || R=1; done
+exit $R
