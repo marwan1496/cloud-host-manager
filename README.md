@@ -35,7 +35,7 @@ Created and led by **[Marwan Shokry](https://github.com/marwan1496)**, who had t
 You need a **new, empty** server with Ubuntu 26.04, 4 GB of memory, a public IPv4 address, and a name such as `panel.example.com` that points to it.
 
 ```bash
-curl -fLO https://github.com/marwan1496/cloud-host-manager/releases/download/v3.0.0-beta.1/hosting-panel-install.sh
+curl -fLO https://github.com/marwan1496/cloud-host-manager/releases/download/v3.0.0-beta.2/hosting-panel-install.sh
 sudo bash hosting-panel-install.sh
 ```
 
