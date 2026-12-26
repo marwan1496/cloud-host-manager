@@ -49,6 +49,10 @@ It asks a few questions, sets up the firewall and installs everything. Then open
 
 Bug reports, fixes, translations and ideas are welcome. The most useful thing right now is to install it on a spare server and say what broke. Start with [CONTRIBUTING.md](CONTRIBUTING.md).
 
+## Support the project
+
+CHM is free. If it helps you, you can [sponsor Marwan Shokry on GitHub](https://github.com/sponsors/marwan1496). Bug reports and stars help too.
+
 ## Built with
 
 Go, React, TypeScript, shadcn/ui, PostgreSQL and Podman, with Nginx or Apache, MariaDB, Postfix, Dovecot, Rspamd, PowerDNS and restic.
