@@ -2,7 +2,7 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). Each one can be downloaded under [Releases](https://github.com/marwan1496/cloud-host-manager/releases).
 
-## Unreleased
+## 3.0.0-beta.3
 
 Limits so that one customer cannot slow down the server.
 
@@ -19,6 +19,12 @@ Limits so that one customer cannot slow down the server.
 - Existing packages get the estimated disk speed. Choose **No limit** in a package to keep it as it was
 - Accounts close to their storage limit can become full, because their databases count now
 - MariaDB restarts once
+
+**Known limits**
+
+- Tested on one test server with a static website and both database types. WordPress and PHP websites were not tested with these limits yet
+- Disk speed limits do not work in Docker or on ZFS
+- Everything under 3.0.0-beta.1 still applies, including its known limits
 
 ## 3.0.0-beta.2
 
