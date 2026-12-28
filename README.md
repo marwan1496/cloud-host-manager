@@ -4,7 +4,7 @@
 
 **A free, open-source hosting panel for one Ubuntu server.** Websites, email, databases, DNS, backups and a separate login for every customer, installed with one command.
 
-Created and led by **[Marwan Shokry](https://github.com/marwan1496)**, who had the idea: managing a server should be easy for anyone. Written with the help of Claude, Anthropic's AI assistant.
+Created and led by **[Marwan Shokry](https://github.com/marwan1496)**, who had the idea: managing a server should be easy for anyone.
 
 [Getting started](docs/GETTING-STARTED.md) · [Guide](docs/GUIDE.md) · [Changelog](CHANGELOG.md) · [Contribute](CONTRIBUTING.md) · [Report a security problem](SECURITY.md)
 
