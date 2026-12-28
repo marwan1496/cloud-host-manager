@@ -51,6 +51,7 @@ type user struct {
 	Perms      perms      `json:"perms"`
 	DiskUsed   int64      `json:"disk_used"`
 	MailUsed   int64      `json:"mail_used"`
+	DBUsed     int64      `json:"db_used" db:"db_used"` // the part of disk_used in databases
 	DiskFull   bool       `json:"disk_full"`
 	MailHour   *int       `json:"mail_hour"`
 	MailDay    *int       `json:"mail_day"`
@@ -62,7 +63,7 @@ type user struct {
 
 const userCols = `u.id,u.username,u.email,u.name,u.role,u.parent_id,u.plan_id,u.status,is_off(u.id) as off,u.renews_on,u.price_cents,u.currency,u.period_months,
  u.totp_on,u.totp_secret,u.totp_last,u.pw_hash,u.created_at,coalesce(p.name,'') as plan_name,coalesce(o.username,'') as parent_name,
- u.role_id,coalesce(r.name,'') as role_name,coalesce(r.perms,u.perms) as perms,u.disk_used,u.mail_used,u.disk_full,u.mail_hour,u.mail_day,u.mail_block,
+ u.role_id,coalesce(r.name,'') as role_name,coalesce(r.perms,u.perms) as perms,u.disk_used,u.mail_used,u.db_used,u.disk_full,u.mail_hour,u.mail_day,u.mail_block,
  (select count(*) from sites s where s.user_id=u.id)::int as sites
  from users u left join plans p on p.id=u.plan_id left join users o on o.id=u.parent_id left join roles r on r.id=u.role_id `
 

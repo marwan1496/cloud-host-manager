@@ -25,7 +25,7 @@ import { ImportButton } from "@/components/import"
 import { Workers } from "@/components/workers"
 import { Jobs, NewSite, SiteCard } from "@/pages/site"
 import { MembersCard } from "@/pages/team"
-import { bytes, isStaff, may, megabytes, money, roleName, useChange, useGet, wholeServer, type Account, type AccountDetail, type DnsRecord, type Me, type Zone } from "@/lib/api"
+import { bytes, diskSpeed, isStaff, may, megabytes, money, roleName, useChange, useGet, wholeServer, type Account, type AccountDetail, type DnsRecord, type Me, type Zone } from "@/lib/api"
 
 export function AccountPage({ me }: { me: Me }) {
   const { id, tab } = useParams()
@@ -56,7 +56,7 @@ export function AccountPage({ me }: { me: Me }) {
       actions={provider && <StatusButton a={a} />}
     >
       {a.off && <Alert variant="destructive"><AlertTitle>This account is deactivated</AlertTitle><AlertDescription>Its websites are offline and its mailboxes cannot sign in or send. Files, databases and incoming email are kept.</AlertDescription></Alert>}
-      {a.disk_full && !a.off && <Alert variant="destructive"><AlertTitle>The website storage is full</AlertTitle><AlertDescription>Websites stay online, but new files are refused. Delete files you do not need, or move to a bigger package.</AlertDescription></Alert>}
+      {a.disk_full && !a.off && <Alert variant="destructive"><AlertTitle>The storage is full</AlertTitle><AlertDescription>Websites stay online, but new files and new database rows are refused. Delete files or data you do not need, or move to a bigger package.</AlertDescription></Alert>}
       <Storage d={d} />
       <Tabs value={now} onValueChange={(t) => nav(`/accounts/${a.id}/${t}`, { replace: true })} className="gap-5">
         <div className="overflow-x-auto overflow-y-hidden"><TabsList>{tabs.map(([k, name]) => <TabsTrigger key={k} value={k}>{name}</TabsTrigger>)}</TabsList></div>
@@ -116,11 +116,13 @@ function Sites({ d, me }: { d: AccountDetail; me: Me }) {
 function Storage({ d }: { d: AccountDetail }) {
   const a = d.account, p = d.plan
   if (!p) return null
-  const items = [["Website storage", a.disk_used, p.disk_mb], ...(p.max_mailboxes ? [["Email storage", a.mail_used, p.mail_mb]] : [])] as [string, number, number][]
-  return (
+  const part = [megabytes(p.mem_mb) + " memory", `${p.cpu_pct / 100} processor ${p.cpu_pct === 100 ? "core" : "cores"}`, ...(p.speed?.read_mb ? [`disk ${diskSpeed(p.speed)}`] : [])]
+  const items = [["Websites and databases", a.disk_used, p.disk_mb], ...(p.max_mailboxes ? [["Email storage", a.mail_used, p.mail_mb]] : [])] as [string, number, number][]
+  return (<div className="grid gap-3">
     <div className="grid gap-4 sm:grid-cols-2">{items.map(([label, used, mb]) => { const part = mb ? (used / (mb * 1048576)) * 100 : 0; return (
       <div key={label} className="grid gap-2 text-sm"><div className="flex justify-between gap-3"><span>{label}</span><span className={part >= 100 ? "text-destructive" : part >= 80 ? "text-warn" : "text-muted-foreground"}>{bytes(used)}{mb ? ` of ${megabytes(mb)}` : " used, no limit"}</span></div>{!!mb && <Progress value={Math.min(100, part)} aria-label={label} />}</div>) })}</div>
-  )
+    <p className="text-xs text-muted-foreground">{a.db_used > 0 && `${bytes(a.db_used)} of it in databases. `}All websites of this account share {part.join(", ")}.</p>
+  </div>)
 }
 
 /* ---- DNS ---- */

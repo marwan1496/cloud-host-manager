@@ -635,7 +635,13 @@ func loadMySQL(ctx context.Context, username, db string, from source) error {
 		return err
 	}
 	defer sql(context.WithoutCancel(ctx), fmt.Sprintf("ALTER USER '%s'@'localhost' IDENTIFIED VIA mysql_native_password USING '%s';", db, hash))
-	c := exec.CommandContext(ctx, "runuser", "-u", username, "--", "mariadb", "--no-defaults", "--sandbox", "--binary-mode", "--default-character-set=utf8mb4", "--max-allowed-packet=1G", "-u", db, db)
+	if isFull(username) { // what was saved has to fit again; only new data is refused
+		if _, err := sql(ctx, fmt.Sprintf("GRANT ALL ON `%s`.* TO '%s'@'localhost';\n", grantName(db), db)); err != nil {
+			return err
+		}
+		defer sql(context.WithoutCancel(ctx), mysqlGrant(username, db))
+	}
+	c := exec.CommandContext(ctx, "runuser", "-u", username, "--", "mariadb", "--no-defaults", "--sandbox", "--binary-mode", "--default-character-set=utf8mb4", "--max-allowed-packet=1G", "--init-command=SET SESSION max_statement_time=0", "-u", db, db)
 	c.Env = []string{"PATH=" + os.Getenv("PATH"), "MYSQL_PWD=" + pw}
 	return feed(ctx, from, noDefiner, c)
 }

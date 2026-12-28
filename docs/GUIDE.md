@@ -158,6 +158,39 @@ Not brought over, but listed for you: parked domains, scheduled jobs, forwarded 
 
 Afterwards, point the domains to this server, press "Turn on HTTPS" on each website and verify the domains under Email.
 
+## Package limits
+
+A package limits what one hosting account can use. All websites of the account share it, together with their workers, caches and MongoDB-type databases.
+
+| Limit | What happens at the limit |
+| --- | --- |
+| Processor | The account's websites get slower. Others do not |
+| Memory | A program of that account is stopped and started again |
+| Storage | Files and databases share it. Websites stay online, but new files and new database rows are refused |
+| Disk speed | Reading and writing files gets slower for that account only |
+
+A new server has one package, **Standard**, which new accounts get unless you choose another. **Make default** on the Packages page changes that.
+
+**Disk speed** has three choices:
+
+- **Estimated for this server** (the standard choice). About 10 minutes after it starts for the first time, the panel measures the disk for 12 seconds. A package then gets the same part of that speed as of the processors: one core on a server with four is a quarter. It is never less than a tenth or more than half. **Measure again** on the Packages page repeats it, for example after you change the disk.
+- **My own numbers**, in MB and in small reads or writes a second.
+- **No limit**.
+
+It needs a real disk under `/srv/panel`. Docker and ZFS do not offer that, and the Packages page then says so.
+
+**MySQL and PostgreSQL** run once for all customers, so a package cannot give them a processor or memory limit per account. These limits apply instead:
+
+- Each of the two may use at most three quarters of the processors, 60% of the measured disk speed, and 40% (MySQL) or 25% (PostgreSQL) of the memory. At least 512 MB each, and more when you gave MariaDB a bigger buffer pool.
+- Each database may have 30 connections at once, and a query stops after two minutes. A customer can switch off the two minutes in their own connection, so it protects against mistakes, not against someone who means harm.
+- Temporary files of one connection stop at 2 GB.
+
+So a heavy database can still slow down other databases of the same type, but not the whole server.
+
+All customers together never get the last quarter of the memory (512 MB to 4 GB). It stays free for the panel, email and the shared databases. If you sell more than the server has, busy accounts still slow each other down.
+
+When storage is full, MySQL still allows changing and deleting rows. PostgreSQL becomes read-only for websites; open the database from the panel to delete data there. A customer can switch the read-only setting off in their own connection, so for PostgreSQL this too protects against mistakes, not against someone who means harm. Storage is measured every ten minutes.
+
 ## Email limits
 
 Each package says how many emails an hour and a day an account may send. Email over the limit waits. An account that goes far past it is stopped, you and the customer get a notice, and the customer sends an appeal from the Email page. You answer it under **Email**.
@@ -195,7 +228,7 @@ Deactivating an account stops its websites, databases, sign-in, terminal and mai
 
 - `paneld` is the web app and API. It has no root rights.
 - `panel-agent` runs as root and accepts only a fixed list of checked jobs from `paneld`.
-- Each account is a Linux user with its own memory and processor limits and its own network. Each website runs in its own container as that user, without extra rights.
+- Each account is a Linux user with its own memory, processor and disk speed limits and its own network. Each website runs in its own container as that user, without extra rights.
 - Containers are started by the system, not by each customer.
 
 ## Not done yet
@@ -213,7 +246,8 @@ Missing or limited:
 
 - Backups restore into a panel that still works. Moving everything to a new server from the second copy is not one click: the files, databases and email can be taken out with [restic](https://restic.readthedocs.io/) and the key, by hand.
 - No forwarded email addresses yet.
-- Storage limits are enforced by the file system only when the server's disk is ext4. On other disks the panel measures storage every ten minutes, and an account over its limit cannot add files until there is space again. MySQL and PostgreSQL databases do not count toward the limit; MongoDB databases do.
+- Storage limits are enforced by the file system only when the server's disk is ext4. On other disks the panel measures storage every ten minutes, and an account over its limit cannot add files until there is space again. MySQL and PostgreSQL databases are measured every ten minutes on every disk, so they can go over the limit for that long.
+- MySQL and PostgreSQL are shared by all customers, with [limits for each database](#package-limits). A database server of its own for each customer is not possible yet.
 - One server only. Both name servers are the same machine.
 - LiteSpeed Cache cannot store pages on Nginx or Apache. The panel's own page cache does that job instead. OpenLiteSpeed is not supported yet.
 - The terminal inside VS Code has no PHP or Node.js. Use the panel's Terminal page.

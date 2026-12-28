@@ -2,6 +2,24 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). Each one can be downloaded under [Releases](https://github.com/marwan1496/cloud-host-manager/releases).
 
+## Unreleased
+
+Limits so that one customer cannot slow down the server.
+
+**New**
+
+- Packages limit the disk speed. The panel measures the server's disk and estimates a fair speed for each package, or you enter your own numbers
+- MySQL and PostgreSQL databases count toward the storage of the package. When it is full, new rows are refused until there is space
+- The shared MySQL and PostgreSQL servers have a limit for processor, memory and disk speed. Each database has at most 30 connections, and a query stops after two minutes
+- A quarter of the memory (512 MB to 4 GB) stays free for the panel, email and the shared databases
+- A new server has a package to start with, and you choose which package is the default
+
+**When you update**
+
+- Existing packages get the estimated disk speed. Choose **No limit** in a package to keep it as it was
+- Accounts close to their storage limit can become full, because their databases count now
+- MariaDB restarts once
+
 ## 3.0.0-beta.2
 
 Two fixes to the screens. Everything under 3.0.0-beta.1 still applies, including its known limits.

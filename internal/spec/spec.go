@@ -11,6 +11,7 @@ import (
 	"net/netip"
 	"regexp"
 	"strings"
+	"time"
 )
 
 var (
@@ -45,8 +46,60 @@ type Account struct {
 	Username  string `json:"username"`
 	MemMB     int    `json:"mem_mb"`
 	CPUPct    int    `json:"cpu_pct"`
-	DiskMB    int    `json:"disk_mb"` // 0 is no limit
 	Suspended bool   `json:"suspended"`
+
+	Disk    DiskLimit `json:"disk"`
+	Storage Storage   `json:"storage"`
+}
+
+// DiskLimit is the speed an account may use, in MB and operations a second.
+// 0 is no limit.
+type DiskLimit struct {
+	ReadMB   int `json:"read_mb"`
+	WriteMB  int `json:"write_mb"`
+	ReadOps  int `json:"read_ops"`
+	WriteOps int `json:"write_ops"`
+}
+
+func (d DiskLimit) Validate() error {
+	if min(d.ReadMB, d.WriteMB, d.ReadOps, d.WriteOps) < 0 || max(d.ReadMB, d.WriteMB) > 1000000 || max(d.ReadOps, d.WriteOps) > 100000000 {
+		return errors.New("invalid disk speed")
+	}
+	return nil
+}
+
+// DiskSpeed is what the server's disk reached when it was measured.
+type DiskSpeed struct {
+	DiskLimit
+	CPUs   int        `json:"cpus"`
+	Limits bool       `json:"limits"` // this server can limit the speed
+	At     *time.Time `json:"at"`     // empty before the first measurement
+}
+
+// Storage is the space of an account. Its files and its databases share it.
+type Storage struct {
+	Username    string `json:"username"`
+	LimitMB     int    `json:"limit_mb"` // 0 is no limit
+	DatabasesMB int    `json:"databases_mb"`
+	Full        bool   `json:"full"`
+}
+
+// FilesMB is what is left for files. It is never 0, which would mean no limit.
+func (s Storage) FilesMB() int {
+	if s.LimitMB == 0 {
+		return 0
+	}
+	return max(1, s.LimitMB-s.DatabasesMB)
+}
+
+func (s Storage) Validate() error {
+	if !Username(s.Username) {
+		return errors.New("invalid username")
+	}
+	if min(s.LimitMB, s.DatabasesMB) < 0 || s.LimitMB > 1<<30 {
+		return errors.New("invalid storage limit")
+	}
+	return nil
 }
 
 func (a Account) Validate() error {
@@ -59,7 +112,13 @@ func (a Account) Validate() error {
 	if a.CPUPct < 10 || a.CPUPct > 12800 {
 		return errors.New("CPU limit must be 10% or more")
 	}
-	return nil
+	if a.Storage.Username != a.Username {
+		return errors.New("invalid username")
+	}
+	if err := a.Disk.Validate(); err != nil {
+		return err
+	}
+	return a.Storage.Validate()
 }
 
 // Site is one website, running in its own container.

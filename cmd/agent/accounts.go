@@ -47,7 +47,7 @@ MemoryMax=%dM
 MemorySwapMax=0
 CPUQuota=%d%%
 TasksMax=512
-`, a.Username, a.MemMB, a.CPUPct)
+%s`, a.Username, a.MemMB, a.CPUPct, diskLines(a.Disk, speedDisks()))
 	network := fmt.Sprintf(`[Network]
 NetworkName=panel-%s
 Options=isolate=strict
@@ -58,8 +58,10 @@ Options=isolate=strict
 	if err := writeFile(quadlets+"/panel-"+a.Username+".network", network, 0o644); err != nil {
 		return nil, err
 	}
-	setQuota(ctx, a.Username, a.DiskMB)
 	if _, err := run(ctx, "", "systemctl", "daemon-reload"); err != nil {
+		return nil, err
+	}
+	if _, err := accountStorage(ctx, a.Storage); err != nil {
 		return nil, err
 	}
 	if _, err := os.Stat(mongoKey(a.Username)); err == nil {
@@ -109,6 +111,7 @@ func accountDelete(ctx context.Context, in named) (any, error) {
 		return nil, err
 	}
 	os.Remove(stateDir + "/accounts/" + in.Username)
+	os.Remove(fullMark(in.Username))
 	_, err := run(ctx, "", "systemctl", "daemon-reload")
 	return nil, err
 }

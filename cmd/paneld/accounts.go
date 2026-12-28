@@ -70,10 +70,16 @@ type plan struct {
 	WebConf      bool   `json:"web_conf"`
 	MailHour     int    `json:"mail_hour"`
 	MailDay      int    `json:"mail_day"`
+	DiskMode     string `json:"disk_mode"`
+	DiskMBs      int    `json:"disk_mbs" db:"disk_mbs"` // read and write, each
+	DiskOps      int    `json:"disk_ops"`               // 0 is no limit
 	Used         int    `json:"used"`
+
+	Default bool            `json:"default" db:"-"`
+	Speed   *spec.DiskLimit `json:"speed,omitempty" db:"-"` // what the accounts get now
 }
 
-const planCols = `p.id,p.owner_id,p.name,p.mem_mb,p.cpu_pct,p.max_sites,p.max_mailboxes,p.max_databases,p.disk_mb,p.mail_mb,p.terminal,p.web_conf,p.mail_hour,p.mail_day, (select count(*) from users u where u.plan_id=p.id)::int as used from plans p `
+const planCols = `p.id,p.owner_id,p.name,p.mem_mb,p.cpu_pct,p.max_sites,p.max_mailboxes,p.max_databases,p.disk_mb,p.mail_mb,p.terminal,p.web_conf,p.mail_hour,p.mail_day,p.disk_mode,p.disk_mbs,p.disk_ops, (select count(*) from users u where u.plan_id=p.id)::int as used from plans p `
 
 func meID(u user) int64   { id, _ := u.see(); return id }
 func seeAs(u user) string { _, as := u.see(); return as }
@@ -87,7 +93,20 @@ func (a *app) usablePlan(r *req, id int64) (plan, error) {
 }
 
 func (a *app) listPlans(r *req) (any, error) {
-	return rows[plan](r.Context(), a.db, "select "+planCols+"where $1='admin' or p.owner_id=$2 order by p.mem_mb,p.name", seeAs(r.me), r.me.ID)
+	ps, err := rows[plan](r.Context(), a.db, "select "+planCols+"where $1='admin' or p.owner_id=$2 order by p.mem_mb,p.name", seeAs(r.me), r.me.ID)
+	if err != nil {
+		return nil, err
+	}
+	main := int64(a.number(r.Context(), defaultKey(r.me), 0))
+	s, speedErr := a.speed(r.Context())
+	for i := range ps {
+		ps[i].Default = ps[i].ID == main
+		if speedErr == nil && s.Limits {
+			d := ps[i].disk(s)
+			ps[i].Speed = &d
+		}
+	}
+	return ps, nil
 }
 
 func (a *app) savePlan(r *req) (any, error) {
@@ -106,19 +125,30 @@ func (a *app) savePlan(r *req) (any, error) {
 	if min(p.DiskMB, p.MailMB, p.MailHour, p.MailDay) < 0 || max(p.DiskMB, p.MailMB) > 1<<30 || max(p.MailHour, p.MailDay) > 1000000 {
 		return nil, bad("check the storage and email limits")
 	}
+	if p.DiskMode == "" {
+		p.DiskMode = diskAuto
+	}
+	if p.DiskMode != diskAuto && p.DiskMode != diskOwn && p.DiskMode != diskNone {
+		return nil, bad("choose how to limit the disk speed")
+	}
+	if p.DiskMode != diskOwn {
+		p.DiskMBs, p.DiskOps = 0, 0
+	} else if p.DiskMBs < 1 || p.DiskMBs > 100000 || p.DiskOps != 0 && p.DiskOps < 50 || p.DiskOps > 10000000 {
+		return nil, bad("check the disk speed: at least 1 MB a second, and 50 operations a second or 0 for no limit")
+	}
 	if err := a.mailCap(r, p.MailHour, p.MailDay); err != nil {
 		return nil, err
 	}
 	if p.ID == 0 {
-		_, err := a.db.Exec(r.Context(), `insert into plans(owner_id,name,mem_mb,cpu_pct,max_sites,max_mailboxes,max_databases,disk_mb,mail_mb,terminal,web_conf,mail_hour,mail_day) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
-			r.me.ID, p.Name, p.MemMB, p.CPUPct, p.MaxSites, p.MaxMailboxes, p.MaxDatabases, p.DiskMB, p.MailMB, p.Terminal, p.WebConf, p.MailHour, p.MailDay)
+		_, err := a.db.Exec(r.Context(), `insert into plans(owner_id,name,mem_mb,cpu_pct,max_sites,max_mailboxes,max_databases,disk_mb,mail_mb,terminal,web_conf,mail_hour,mail_day,disk_mode,disk_mbs,disk_ops) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)`,
+			r.me.ID, p.Name, p.MemMB, p.CPUPct, p.MaxSites, p.MaxMailboxes, p.MaxDatabases, p.DiskMB, p.MailMB, p.Terminal, p.WebConf, p.MailHour, p.MailDay, p.DiskMode, p.DiskMBs, p.DiskOps)
 		return nil, err
 	}
 	if _, err := a.usablePlan(r, p.ID); err != nil {
 		return nil, errDenied
 	}
-	if _, err := a.db.Exec(r.Context(), `update plans set name=$1,mem_mb=$2,cpu_pct=$3,max_sites=$4,max_mailboxes=$5,max_databases=$6,disk_mb=$8,mail_mb=$9,terminal=$10,web_conf=$11,mail_hour=$12,mail_day=$13 where id=$7`,
-		p.Name, p.MemMB, p.CPUPct, p.MaxSites, p.MaxMailboxes, p.MaxDatabases, p.ID, p.DiskMB, p.MailMB, p.Terminal, p.WebConf, p.MailHour, p.MailDay); err != nil {
+	if _, err := a.db.Exec(r.Context(), `update plans set name=$1,mem_mb=$2,cpu_pct=$3,max_sites=$4,max_mailboxes=$5,max_databases=$6,disk_mb=$8,mail_mb=$9,terminal=$10,web_conf=$11,mail_hour=$12,mail_day=$13,disk_mode=$14,disk_mbs=$15,disk_ops=$16 where id=$7`,
+		p.Name, p.MemMB, p.CPUPct, p.MaxSites, p.MaxMailboxes, p.MaxDatabases, p.ID, p.DiskMB, p.MailMB, p.Terminal, p.WebConf, p.MailHour, p.MailDay, p.DiskMode, p.DiskMBs, p.DiskOps); err != nil {
 		return nil, err
 	}
 	us, err := rows[user](r.Context(), a.db, "select "+userCols+"where u.plan_id=$1", p.ID)
@@ -130,6 +160,7 @@ func (a *app) savePlan(r *req) (any, error) {
 			return nil, err
 		}
 	}
+	a.measureSoon()
 	return nil, nil
 }
 
@@ -154,7 +185,10 @@ func (a *app) deletePlan(r *req) (any, error) {
 	if p.Used > 0 {
 		return nil, bad("%d accounts use this plan; move them first", p.Used)
 	}
-	_, err = a.db.Exec(r.Context(), `delete from plans where id=$1`, p.ID)
+	if _, err = a.db.Exec(r.Context(), `delete from plans where id=$1`, p.ID); err != nil {
+		return nil, err
+	}
+	_, err = a.db.Exec(r.Context(), `delete from settings where key like 'default_plan%' and value=$1`, fmt.Sprint(p.ID))
 	return nil, err
 }
 
@@ -247,7 +281,11 @@ func (a *app) merge(r *req, u *user, in accountInput) error {
 			u.PlanID = &p.ID
 		}
 		if u.PlanID == nil {
-			return bad("choose a plan")
+			p, err := a.usablePlan(r, int64(a.number(r.Context(), defaultKey(r.me), 0)))
+			if err != nil {
+				return bad("choose a package")
+			}
+			u.PlanID = &p.ID
 		}
 	}
 	if in.RenewsOn != nil {
@@ -342,7 +380,20 @@ func (a *app) applyAccount(ctx context.Context, u user) error {
 	if err != nil {
 		return err
 	}
-	return a.call(ctx, "account.apply", spec.Account{Username: u.Username, MemMB: p.MemMB, CPUPct: p.CPUPct, DiskMB: p.DiskMB, Suspended: u.Off}, nil)
+	a.storing.Lock()
+	defer a.storing.Unlock()
+	// read again under the lock; a new account is not saved yet and has nothing
+	a.db.QueryRow(ctx, `select db_used,disk_full from users where username=$1`, u.Username).Scan(&u.DBUsed, &u.DiskFull)
+	acc := spec.Account{Username: u.Username, MemMB: p.MemMB, CPUPct: p.CPUPct, Suspended: u.Off,
+		Storage: spec.Storage{Username: u.Username, LimitMB: p.DiskMB, DatabasesMB: int(u.DBUsed >> 20), Full: p.DiskMB > 0 && u.DiskFull}}
+	if p.DiskMode != diskNone {
+		s, err := a.speed(ctx)
+		if err != nil {
+			return err
+		}
+		acc.Disk = p.disk(s)
+	}
+	return a.call(ctx, "account.apply", acc, nil)
 }
 
 func (a *app) updateAccount(r *req) (any, error) {
@@ -375,7 +426,9 @@ func (a *app) updateAccount(r *req) (any, error) {
 			return nil, err
 		}
 	}
-	return nil, a.applyAccount(r.Context(), now)
+	err = a.applyAccount(r.Context(), now)
+	a.measureSoon() // a bigger package has room again at once
+	return nil, err
 }
 
 func (a *app) setStatus(r *req) (any, error) {
@@ -523,9 +576,15 @@ func (a *app) getAccount(r *req) (any, error) {
 	}
 	out := map[string]any{"account": u}
 	if u.PlanID != nil {
-		if out["plan"], err = row[plan](r.Context(), a.db, "select "+planCols+"where p.id=$1", *u.PlanID); err != nil {
+		p, err := row[plan](r.Context(), a.db, "select "+planCols+"where p.id=$1", *u.PlanID)
+		if err != nil {
 			return nil, err
 		}
+		if s, err := a.speed(r.Context()); err == nil && s.Limits {
+			d := p.disk(s)
+			p.Speed = &d
+		}
+		out["plan"] = p
 	}
 	may := func(m string) bool { return r.me.may(m, false) }
 	out["sites"], out["databases"], out["mail"], out["zones"] = []site{}, []database{}, []mailDomain{}, []zone{}

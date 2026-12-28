@@ -107,7 +107,13 @@ alter table plans add column if not exists web_conf boolean not null default tru
 alter table plans add column if not exists mail_hour int not null default 100;
 alter table plans add column if not exists mail_day int not null default 500;
 
-alter table users add column if not exists disk_used bigint not null default 0;
+-- disk speed: estimated from the server's own speed, own numbers, or no limit
+alter table plans add column if not exists disk_mode text not null default 'auto' check (disk_mode in ('auto','own','none'));
+alter table plans add column if not exists disk_mbs int not null default 0;
+alter table plans add column if not exists disk_ops int not null default 0;
+
+alter table users add column if not exists disk_used bigint not null default 0; -- files and databases
+alter table users add column if not exists db_used bigint not null default 0; -- the MySQL and PostgreSQL part of it
 alter table users add column if not exists mail_used bigint not null default 0;
 alter table users add column if not exists disk_full boolean not null default false;
 alter table users add column if not exists mail_hour int; -- the owner's own limits for this account

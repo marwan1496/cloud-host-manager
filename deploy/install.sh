@@ -304,6 +304,12 @@ X
   printf 'local all postgres peer\nlocal all all scram-sha-256\n' > "/etc/postgresql/$PGV/customers/pg_hba.conf"
   systemctl daemon-reload
 fi
+# One customer's heavy query must not fill the disk with temporary files or use
+# up every connection. The agent limits the processor, memory and disk speed.
+echo 'temp_file_limit = 2GB' > "/etc/postgresql/$PGV/customers/conf.d/panel-limits.conf"
+MYCNF=/etc/mysql/mariadb.conf.d/90-panel.cnf
+MYSET=$'[mariadbd]\nmax_connections = 300\nmax_tmp_session_space_usage = 2G'
+if [ "$(cat $MYCNF 2>/dev/null)" != "$MYSET" ]; then echo "$MYSET" > $MYCNF; systemctl restart mariadb; fi
 systemctl restart "postgresql@$PGV-customers"
 if [ -n "$UPDATE" ]; then # a way back, in case the new version does not start
   install -d -m 700 /var/backups/panel

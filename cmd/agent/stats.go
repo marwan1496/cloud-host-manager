@@ -182,7 +182,11 @@ func usageAll(ctx context.Context, in usageReq) (any, error) {
 		}
 		return l
 	}
-	return map[string]any{"users": size(dirs(dataRoot, in.Users)), "domains": size(dirs("/var/vmail", in.Domains))}, nil
+	dbs, err := databaseSizes(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{"users": size(dirs(dataRoot, in.Users)), "domains": size(dirs("/var/vmail", in.Domains)), "databases": dbs}, nil
 }
 
 // setQuota is the hard limit of the file system. It works where the installer

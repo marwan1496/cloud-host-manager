@@ -162,7 +162,7 @@ func main() {
 	}
 	uid, _ := strconv.Atoi(pu.Uid)
 	gid, _ := strconv.Atoi(pu.Gid)
-	for dir, mode := range map[string]os.FileMode{dataRoot: 0o711, stateDir: 0o700, stateDir + "/accounts": 0o700, stateDir + "/mongo": 0o700, stateDir + "/custom": 0o755, stateDir + "/tools": 0o711, pgSocket: 0o755, logDir: 0o750, quadlets: 0o755, web.dir: 0o755, webRoot: 0o755, webRoot + "/rev": 0o755} {
+	for dir, mode := range map[string]os.FileMode{dataRoot: 0o711, stateDir: 0o700, stateDir + "/accounts": 0o700, stateDir + "/mongo": 0o700, stateDir + "/full": 0o700, stateDir + "/custom": 0o755, stateDir + "/tools": 0o711, pgSocket: 0o755, logDir: 0o750, quadlets: 0o755, web.dir: 0o755, webRoot: 0o755, webRoot + "/rev": 0o755} {
 		if err := os.MkdirAll(dir, mode); err != nil {
 			log.Fatal(err)
 		}
@@ -178,6 +178,8 @@ func main() {
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /v1/account.apply", locked(accountApply))
 	mux.HandleFunc("POST /v1/account.delete", locked(accountDelete))
+	mux.HandleFunc("POST /v1/account.storage", locked(accountStorage))
+	mux.HandleFunc("POST /v1/disk.speed", op(diskSpeed))
 	mux.HandleFunc("POST /v1/site.apply", locked(siteApply))
 	mux.HandleFunc("POST /v1/site.delete", locked(siteDelete))
 	mux.HandleFunc("POST /v1/site.restart", locked(siteRestart))
@@ -258,6 +260,7 @@ func main() {
 	os.Chown(sock, 0, gid)
 	os.Chmod(sock, 0o660)
 	log.Print("agent ready")
+	go startLimits()
 	log.Fatal(http.Serve(peerListener{l, uint32(uid)}, mux))
 }
 

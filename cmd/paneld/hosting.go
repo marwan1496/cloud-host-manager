@@ -161,6 +161,9 @@ func (a *app) createSite(r *req) (any, error) {
 	if in.Kind == "n8n" && !r.me.wholeServer() && a.setting(r.Context(), "n8n_for_clients") != "1" {
 		return nil, bad("n8n is not available for customers on this server")
 	}
+	if u.DiskFull {
+		return nil, bad("the storage of the package is full")
+	}
 	ctx := context.WithoutCancel(r.Context())
 	var rt runtime
 	if a.lang(in.Kind) != "" { // downloaded before the lock, because it can take minutes
@@ -229,6 +232,9 @@ func (a *app) createSite(r *req) (any, error) {
 // or after the owner changed the server from Nginx to Apache or back. Each web
 // server needs its own PHP, so that is fetched first.
 func (a *app) reapply(ctx context.Context) error {
+	if err := a.applyAccounts(ctx); err != nil {
+		fmt.Printf("the limits of the packages: %v\n", err)
+	}
 	rs, err := rows[runtime](ctx, a.db, `select * from runtimes where enabled`)
 	if err != nil {
 		return err
@@ -646,6 +652,9 @@ func (a *app) createDatabase(r *req) (any, error) {
 	r.detail = name
 	if !spec.DBName(name) || name == u.Username+"_panel" || !spec.DBKinds[in.Kind] {
 		return nil, bad("use letters and numbers only, and another name than panel")
+	}
+	if u.DiskFull {
+		return nil, bad("the storage of the package is full")
 	}
 	a.change.Lock()
 	defer a.change.Unlock()

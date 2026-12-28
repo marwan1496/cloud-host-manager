@@ -167,11 +167,18 @@ type usedRow struct {
 	Username string
 	DiskMB   int64 `db:"disk_mb"`
 	MailMB   int64 `db:"mail_mb"`
+	DBUsed   int64 `db:"db_used"`
 	DiskFull bool
 }
 
+// measureSoon looks at the storage again after a change, without waiting for
+// the next round.
+func (a *app) measureSoon() { go a.measure(context.Background()) }
+
 func (a *app) measure(ctx context.Context) {
-	us, err := rows[usedRow](ctx, a.db, `select u.id,u.username,p.disk_mb,p.mail_mb,u.disk_full from users u join plans p on p.id=u.plan_id where u.role='customer'`)
+	a.measuring.Lock()
+	defer a.measuring.Unlock()
+	us, err := rows[usedRow](ctx, a.db, `select u.id,u.username,p.disk_mb,p.mail_mb,u.db_used,u.disk_full from users u join plans p on p.id=u.plan_id where u.role='customer'`)
 	ds, err2 := rows[struct {
 		UserID int64
 		Domain string
@@ -187,7 +194,7 @@ func (a *app) measure(ctx context.Context) {
 	for _, d := range ds {
 		in["domains"] = append(in["domains"], d.Domain)
 	}
-	var out struct{ Users, Domains map[string]int64 }
+	var out struct{ Users, Domains, Databases map[string]int64 }
 	if err := a.call(ctx, "usage", in, &out); err != nil {
 		log.Printf("storage: %v", err)
 		return
@@ -197,23 +204,27 @@ func (a *app) measure(ctx context.Context) {
 		mail[d.UserID] += out.Domains[d.Domain]
 	}
 	for _, u := range us {
-		disk := out.Users[u.Username]
-		full := u.DiskMB > 0 && disk >= u.DiskMB<<20*map[bool]int64{true: 97, false: 100}[u.DiskFull]/100
-		a.db.Exec(ctx, `update users set disk_used=$2,mail_used=$3,disk_full=$4 where id=$1`, u.ID, disk, mail[u.ID], full)
-		if full != u.DiskFull && !quotaOn() {
+		dbs := out.Databases[u.Username]
+		disk := out.Users[u.Username] + dbs
+		was := u.DiskFull
+		if err := a.saveUsed(ctx, &u, disk, mail[u.ID], dbs); err != nil {
+			log.Printf("storage of %s: %v", u.Username, err)
+			continue // the next round tries again
+		}
+		if was != u.DiskFull && !quotaOn() {
 			a.applySites(ctx, u.ID)
 		}
 		for _, x := range []struct {
 			what, tab   string
 			used, limit int64
-		}{{"website storage", "websites", disk, u.DiskMB << 20}, {"email storage", "email", mail[u.ID], u.MailMB << 20}} {
+		}{{"storage", "websites", disk, u.DiskMB << 20}, {"email storage", "email", mail[u.ID], u.MailMB << 20}} {
 			if x.limit <= 0 || x.used < x.limit*80/100 {
 				continue
 			}
 			key, level, body := "80", "warn", fmt.Sprintf("%s has used %d%% of its %s.", u.Username, x.used*100/x.limit, x.what)
 			if x.used >= x.limit*99/100 {
 				key, level = "100", "bad"
-				body = fmt.Sprintf("%s has used all of its %s. Websites stay online, but new files are refused until there is space.", u.Username, x.what)
+				body = fmt.Sprintf("%s has used all of its %s. Websites stay online, but new files and new data are refused until there is space.", u.Username, x.what)
 				if x.tab == "email" {
 					body = fmt.Sprintf("%s has used all of its %s. Full mailboxes refuse new email until there is space.", u.Username, x.what)
 				}
@@ -221,6 +232,26 @@ func (a *app) measure(ctx context.Context) {
 			a.notify(ctx, append(a.keepers(ctx, u.ID, "accounts"), a.owners(ctx, u.ID)...), fmt.Sprintf("%s%s:%d:%s", x.tab, key, u.ID, time.Now().Format("2006-01")), level, body, fmt.Sprintf("/accounts/%d/%s", u.ID, x.tab), true)
 		}
 	}
+}
+
+// saveUsed keeps what was measured, and tells the server when that changes
+// what the account may still store.
+func (a *app) saveUsed(ctx context.Context, u *usedRow, disk, mail, dbs int64) error {
+	a.storing.Lock()
+	defer a.storing.Unlock()
+	// measuring takes a while, and the package may have changed meanwhile
+	if err := a.db.QueryRow(ctx, `select p.disk_mb,u.db_used,u.disk_full from users u join plans p on p.id=u.plan_id where u.id=$1`, u.ID).Scan(&u.DiskMB, &u.DBUsed, &u.DiskFull); err != nil {
+		return err
+	}
+	full := u.DiskMB > 0 && disk >= u.DiskMB<<20*map[bool]int64{true: 97, false: 100}[u.DiskFull]/100
+	if full != u.DiskFull || dbs>>20 != u.DBUsed>>20 {
+		if err := a.call(ctx, "account.storage", spec.Storage{Username: u.Username, LimitMB: int(u.DiskMB), DatabasesMB: int(dbs >> 20), Full: full}, nil); err != nil {
+			return err
+		}
+	}
+	_, err := a.db.Exec(ctx, `update users set disk_used=$2,mail_used=$3,disk_full=$4,db_used=$5 where id=$1`, u.ID, disk, mail, full, dbs)
+	u.DiskFull = full
+	return err
 }
 
 /* ---- visits ---- */

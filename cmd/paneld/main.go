@@ -64,6 +64,8 @@ type app struct {
 	deploySlots chan bool  // deploys that run at once
 	hooks       sync.Map   // websites with a push that is not looked at yet
 	backingUp   sync.Mutex // the nightly round
+	measuring   sync.Mutex // storage, one round at a time
+	storing     sync.Mutex // what the panel and the server know about full storage stays the same
 }
 
 // userErr is a message that is safe and useful to show.
@@ -294,6 +296,9 @@ func (a *app) routes() http.Handler {
 	on("POST /api/accounts/{id}/import", "Brought an account over from cPanel", "accounts", a.startImport, staff...)
 	on("GET /api/plans", "", "", a.listPlans, staff...)
 	on("POST /api/plans", "Saved package", "plans", a.savePlan, staff...)
+	on("POST /api/plans/{plan}/default", "Changed the default package", "plans", a.setDefaultPlan, staff...)
+	on("GET /api/disk", "", "plans", a.getDisk, staff...)
+	on("POST /api/disk", "Measured the disk speed", "plans", a.measureDisk, "admin")
 	on("DELETE /api/plans/{plan}", "Deleted package", "plans", a.deletePlan, staff...)
 	on("GET /api/activity", "", "activity", a.activity)
 	on("GET /api/addons", "", "", a.listAddons)
@@ -456,6 +461,8 @@ func main() {
 	go a.softwareLoop(ctx)
 	go a.monitorLoop(ctx)
 	go a.jobLoop(ctx)
+	go a.firstPlan(ctx)
+	go a.firstSpeed(ctx)
 	go a.gitLoop(ctx)
 	a.db.Exec(ctx, `update imports set state='failed',error='it was interrupted' where state in ('reading','running')`)
 	go a.backupLoop(ctx)

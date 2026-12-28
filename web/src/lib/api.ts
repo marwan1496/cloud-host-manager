@@ -12,13 +12,17 @@ export type Account = {
   renews_on: string | null; price_cents: number; currency: string; period_months: number
   totp_on: boolean; created_at: string; plan_name: string; parent_name: string; sites: number
   role_id: number | null; role_name: string; perms: Perms | null
-  disk_used: number; mail_used: number; disk_full: boolean; mail_hour: number | null; mail_day: number | null; mail_block: string
+  disk_used: number; db_used: number; mail_used: number; disk_full: boolean; mail_hour: number | null; mail_day: number | null; mail_block: string
 }
 export type Me = { user: Account; host: string; ipv4: string; nameservers: string[]; web_server: "nginx" | "apache"; web_port: string; webmail: string; n8n: boolean; laptop: boolean }
 export type Plan = {
   id: number; name: string; mem_mb: number; cpu_pct: number; max_sites: number; max_mailboxes: number; max_databases: number
   disk_mb: number; mail_mb: number; terminal: boolean; web_conf: boolean; mail_hour: number; mail_day: number; used: number
+  disk_mode: "auto" | "own" | "none"; disk_mbs: number; disk_ops: number; default: boolean; speed?: DiskLimit
 }
+/** Disk speed in MB and operations a second. 0 is no limit. */
+export type DiskLimit = { read_mb: number; write_mb: number; read_ops: number; write_ops: number }
+export type Disk = { limits: boolean; at: string | null; server: DiskLimit; estimate: DiskLimit }
 export type Site = {
   id: number; user_id: number; username: string; domain: string; kind: string; https: boolean; off: boolean; paused_by: "" | "client" | "admin"
   version: string; release: string; prev_version: string; prev_release: string; auto_update: boolean; custom_conf: boolean; cache: number; down_since: string | null; staging_of: number | null; redis: boolean
@@ -114,6 +118,8 @@ export const bytes = (n: number) => {
 export const kindName: Record<string, string> = { wordpress: "WordPress", laravel: "Laravel", php: "PHP", node: "Node.js", python: "Python", static: "Static HTML", n8n: "n8n" }
 export const roleName: Record<Role, string> = { admin: "Admin", reseller: "Reseller", client: "Client", customer: "Hosting account", staff: "Staff", member: "Team member" }
 export const megabytes = (mb: number) => (mb ? bytes(mb * 1024 * 1024) : "No limit")
+/** "120 MB/s", or both when reading and writing differ. */
+export const diskSpeed = (d: DiskLimit) => (!d.read_mb ? "No limit" : d.read_mb === d.write_mb ? `${d.read_mb} MB/s` : `${d.read_mb} / ${d.write_mb} MB/s`)
 export const when = (s: string) => new Date(s).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })
 export const langName: Record<string, string> = { php: "PHP", node: "Node.js", python: "Python" }
 export const langOf = (kind: string) => (kind === "node" || kind === "python" ? kind : kind === "static" || kind === "n8n" ? "" : "php")

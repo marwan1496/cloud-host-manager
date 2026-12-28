@@ -47,9 +47,9 @@ func dbCreate(ctx context.Context, d spec.Database) (any, error) {
 	var err error
 	switch d.Kind {
 	case "mysql":
-		_, err = sql(ctx, fmt.Sprintf("CREATE DATABASE `%[1]s` CHARACTER SET utf8mb4;\nCREATE USER '%[1]s'@'localhost' IDENTIFIED BY '%[2]s';\nGRANT ALL ON `%[3]s`.* TO '%[1]s'@'localhost';\n", d.Name, d.Password, grantName(d.Name)))
+		_, err = sql(ctx, fmt.Sprintf("CREATE DATABASE `%[1]s` CHARACTER SET utf8mb4;\nCREATE USER '%[1]s'@'localhost' IDENTIFIED BY '%[2]s' %[4]s;\nGRANT %[5]s ON `%[3]s`.* TO '%[1]s'@'localhost';\n", d.Name, d.Password, grantName(d.Name), mysqlLimits, mysqlRights(d.Username)))
 	case "postgres":
-		_, err = pg(ctx, "postgres", fmt.Sprintf("CREATE ROLE %[1]s LOGIN CONNECTION LIMIT 30 PASSWORD '%[2]s';\nCREATE DATABASE %[1]s OWNER %[1]s TEMPLATE template0 ENCODING 'UTF8';\nREVOKE ALL ON DATABASE %[1]s FROM PUBLIC;\n", d.Name, d.Password))
+		_, err = pg(ctx, "postgres", fmt.Sprintf("CREATE ROLE %[1]s LOGIN CONNECTION LIMIT 30 PASSWORD '%[2]s';\nALTER ROLE %[1]s %[3]s;\nALTER ROLE %[1]s %[4]s;\nCREATE DATABASE %[1]s OWNER %[1]s TEMPLATE template0 ENCODING 'UTF8';\nREVOKE ALL ON DATABASE %[1]s FROM PUBLIC;\n", d.Name, d.Password, pgTimeout, pgRights(d.Username)))
 	case "mongo":
 		if err = mongoStart(ctx, d.Username); err == nil {
 			err = mongoUser(ctx, d.Username, d.Name, d.Password)
@@ -380,9 +380,9 @@ func toolPrepare(ctx context.Context, t spec.Tool, img, login, pw, name string, 
 	port := 8080
 	switch t.Kind {
 	case "mysql":
-		q := fmt.Sprintf("CREATE USER '%s'@'localhost' IDENTIFIED BY '%s';\n", login, pw)
+		q := fmt.Sprintf("CREATE USER '%s'@'localhost' IDENTIFIED BY '%s' %s;\n", login, pw, mysqlLimits)
 		for _, d := range t.Databases {
-			q += fmt.Sprintf("GRANT ALL ON `%s`.* TO '%s'@'localhost';\n", grantName(d), login)
+			q += fmt.Sprintf("GRANT %s ON `%s`.* TO '%s'@'localhost';\n", mysqlRights(t.Username), grantName(d), login)
 		}
 		if _, err := sql(ctx, q); err != nil {
 			return err
@@ -391,7 +391,7 @@ func toolPrepare(ctx context.Context, t spec.Tool, img, login, pw, name string, 
 		extra = put("config.php", conf) + "/etc/phpmyadmin/config.inc.php:ro\n" + put("apache.conf", pmaApache) + "/etc/apache2/sites-enabled/000-default.conf:ro\n" +
 			"Volume=" + stateDir + "/empty.conf:/etc/apache2/ports.conf:ro\nVolume=/run/mysqld:/run/mysqld:ro\nTmpfs=/sessions:mode=1777\nEnvironment=APACHE_RUN_DIR=/tmp APACHE_LOCK_DIR=/tmp APACHE_PID_FILE=/tmp/httpd.pid\nEntrypoint=apache2-foreground\n"
 	case "postgres":
-		q := fmt.Sprintf("CREATE ROLE %s LOGIN PASSWORD '%s';\n", login, pw)
+		q := fmt.Sprintf("CREATE ROLE %[1]s LOGIN CONNECTION LIMIT 30 PASSWORD '%[2]s';\nALTER ROLE %[1]s %[3]s;\n", login, pw, pgTimeout)
 		for _, d := range t.Databases {
 			q += fmt.Sprintf("GRANT %[1]s TO %[2]s;\nALTER ROLE %[2]s IN DATABASE %[1]s SET role = '%[1]s';\n", d, login)
 		}

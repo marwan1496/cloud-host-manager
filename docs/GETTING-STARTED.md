@@ -101,7 +101,7 @@ The installer closes every port it does not need. If your provider has its own f
 
 ## Your first website
 
-1. **Packages**, then **New package**. It sets how much an account may use. Give it a name and save it.
+1. **Packages**. It sets how much an account may use. **Standard** is ready to use; change it, or add your own with **New package**.
 2. **Accounts**, then **New account**. Choose **Hosting account**, a username, a password and the package. Make one for yourself or one for each customer.
 3. Open the account, then **Add website**. Choose the type, such as WordPress, enter the domain and create it. The first one can take a few minutes, because its software is downloaded.
 4. Point the domain at the server, as in step 2 above: an A record for `@` and one for `www`, both with the server's IP address.
