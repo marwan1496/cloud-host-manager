@@ -19,7 +19,7 @@ You need about 15 GB of free space, 4 GB of memory for Docker, [Git](https://git
 ```bash
 git clone https://github.com/marwan1496/cloud-host-manager.git
 cd cloud-host-manager/docker
-curl.exe -fLO https://github.com/marwan1496/cloud-host-manager/releases/download/v3.0.0-beta.2/hosting-panel-install.sh
+curl.exe -fLO https://github.com/marwan1496/cloud-host-manager/releases/download/v3.0.0-beta.3/hosting-panel-install.sh
 docker compose up -d --build
 ```
 
@@ -71,7 +71,7 @@ Some providers use another name than `root`, such as `ubuntu`. Answer `yes` to t
 Run these two lines on the server:
 
 ```bash
-curl -fLO https://github.com/marwan1496/cloud-host-manager/releases/download/v3.0.0-beta.2/hosting-panel-install.sh
+curl -fLO https://github.com/marwan1496/cloud-host-manager/releases/download/v3.0.0-beta.3/hosting-panel-install.sh
 sudo bash hosting-panel-install.sh
 ```
 
@@ -88,7 +88,7 @@ It asks a few questions. Press Enter to accept an answer in brackets.
 To check the download first, compare the two results of these commands:
 
 ```bash
-curl -fL https://github.com/marwan1496/cloud-host-manager/releases/download/v3.0.0-beta.2/SHA256SUMS
+curl -fL https://github.com/marwan1496/cloud-host-manager/releases/download/v3.0.0-beta.3/SHA256SUMS
 sha256sum hosting-panel-install.sh
 ```
 

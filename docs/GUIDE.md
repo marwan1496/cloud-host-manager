@@ -11,7 +11,7 @@ You need a new, empty server with Ubuntu 26.04, a public IPv4 address, 4 GB of m
 Download the installer on the server and run it. It is one file with everything of the panel inside.
 
 ```bash
-curl -fLO https://github.com/marwan1496/cloud-host-manager/releases/download/v3.0.0-beta.2/hosting-panel-install.sh
+curl -fLO https://github.com/marwan1496/cloud-host-manager/releases/download/v3.0.0-beta.3/hosting-panel-install.sh
 sudo bash hosting-panel-install.sh
 ```
 
@@ -36,7 +36,7 @@ For trying the panel. Everything runs in one container that you can delete, and 
 ```bash
 git clone https://github.com/marwan1496/cloud-host-manager.git
 cd cloud-host-manager/docker
-curl -fLO https://github.com/marwan1496/cloud-host-manager/releases/download/v3.0.0-beta.2/hosting-panel-install.sh
+curl -fLO https://github.com/marwan1496/cloud-host-manager/releases/download/v3.0.0-beta.3/hosting-panel-install.sh
 docker compose up -d --build
 docker compose exec panel cat /root/login.txt
 ```
